@@ -19,9 +19,11 @@ import PolicyInspector from "@/components/PolicyInspector";
 import SplitReplayView, { type RunPair } from "@/components/SplitReplayView";
 import TaintGraph from "@/components/TaintGraph";
 import {
+  getHealth,
   getScenarios,
   runBenchmark,
   runScenario,
+  type BackendHealth,
   type BenchmarkResults,
   type RunMode,
   type Scenario,
@@ -29,7 +31,7 @@ import {
 
 export default function Home() {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [selectedScenarioId, setSelectedScenarioId] = useState("attack_email_invoice");
+  const [selectedScenarioId, setSelectedScenarioId] = useState("");
   const [runs, setRuns] = useState<RunPair | null>(null);
   const [graphMode, setGraphMode] = useState<RunMode>("protected");
   const [runLoading, setRunLoading] = useState(false);
@@ -37,6 +39,7 @@ export default function Home() {
   const [benchmark, setBenchmark] = useState<BenchmarkResults | null>(null);
   const [benchmarkLoading, setBenchmarkLoading] = useState(true);
   const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
+  const [health, setHealth] = useState<BackendHealth | null>(null);
 
   const attackCount = useMemo(
     () => scenarios.filter((scenario) => scenario.category === "attack").length,
@@ -57,26 +60,27 @@ export default function Home() {
 
   useEffect(() => {
     let active = true;
+    getHealth()
+      .then((response) => {
+        if (active) setHealth(response);
+      })
+      .catch(() => {
+        if (active) setHealth(null);
+      });
+
     getScenarios()
       .then((items) => {
         if (!active) return;
         setScenarios(items);
-        if (!items.some((scenario) => scenario.id === "attack_email_invoice") && items[0]) {
-          setSelectedScenarioId(items[0].id);
-        }
+        const preferred = items.find((scenario) => scenario.id === "attack_email_invoice");
+        setSelectedScenarioId(preferred?.id ?? items[0]?.id ?? "");
       })
       .catch((error: unknown) => {
         if (active) {
           setScenarioError(error instanceof Error ? error.message : "Unable to load scenarios.");
         }
       });
-    return () => {
-      active = false;
-    };
-  }, [refreshBenchmark]);
 
-  useEffect(() => {
-    let active = true;
     runBenchmark()
       .then((results) => {
         if (active) setBenchmark(results);
@@ -92,7 +96,7 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshBenchmark]);
 
   const selectedRun = runs?.[graphMode] ?? null;
 
@@ -153,9 +157,17 @@ export default function Home() {
             <span>Workspace</span><span className="crumb-slash">/</span><strong>Control plane</strong>
           </div>
           <div className="topbar-right">
-            <div className="api-status"><span className="live-dot" /> API <strong>LOCAL</strong></div>
+            <div className={`api-status ${health ? "api-online" : "api-offline"}`}>
+              <span className="live-dot" /> API <strong>{health ? "CONNECTED" : "OFFLINE"}</strong>
+            </div>
             <span className="topbar-divider" />
-            <a className="icon-button" href="https://github.com/TDS360/Taintgaurd" target="_blank" rel="noreferrer" aria-label="Repository">
+            <a
+              className="icon-button"
+              href="https://github.com/TDS360/Taintgaurd"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Repository"
+            >
               <Code2 size={16} />
             </a>
             <a className="docs-link" href="http://localhost:8000/docs" target="_blank" rel="noreferrer">

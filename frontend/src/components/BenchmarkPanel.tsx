@@ -5,7 +5,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip,
@@ -21,31 +20,33 @@ interface BenchmarkPanelProps {
   onRefresh: () => void;
 }
 
-const COLORS = { unprotected: "#fb7185", protected: "#34d399" };
+const chartColors = { unprotected: "#fb7185", protected: "#34d399" };
 
 function MetricChart({
   title,
   subtitle,
   icon,
-  data,
+  name,
+  unprotected,
+  protectedValue,
 }: {
   title: string;
   subtitle: string;
   icon: React.ReactNode;
-  data: Array<{ name: string; Unprotected: number; TaintGuard: number }>;
+  name: string;
+  unprotected: number;
+  protectedValue: number;
 }) {
+  const data = [{ name, Unprotected: unprotected, TaintGuard: protectedValue }];
   return (
     <div className="metric-chart-card">
       <div className="metric-chart-title">
         <span className="metric-icon">{icon}</span>
-        <div>
-          <strong>{title}</strong>
-          <span>{subtitle}</span>
-        </div>
+        <div><strong>{title}</strong><span>{subtitle}</span></div>
       </div>
       <div className="chart-wrap">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -18 }} barGap={5}>
+          <BarChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -18 }} barGap={6}>
             <CartesianGrid stroke="#202a38" strokeDasharray="3 5" vertical={false} />
             <XAxis
               dataKey="name"
@@ -74,23 +75,15 @@ function MetricChart({
             />
             <Legend
               verticalAlign="bottom"
-              height={25}
+              height={26}
               iconType="circle"
               iconSize={7}
               formatter={(value: string) => (
-                <span style={{ color: "#91a0b7", fontSize: 10, marginRight: 8 }}>{value}</span>
+                <span className="chart-legend-label">{value}</span>
               )}
             />
-            <Bar dataKey="Unprotected" radius={[4, 4, 0, 0]} maxBarSize={34}>
-              {data.map((entry) => (
-                <Cell key={`baseline-${entry.name}`} fill={COLORS.unprotected} />
-              ))}
-            </Bar>
-            <Bar dataKey="TaintGuard" radius={[4, 4, 0, 0]} maxBarSize={34}>
-              {data.map((entry) => (
-                <Cell key={`guarded-${entry.name}`} fill={COLORS.protected} />
-              ))}
-            </Bar>
+            <Bar dataKey="Unprotected" fill={chartColors.unprotected} radius={[4, 4, 0, 0]} maxBarSize={38} />
+            <Bar dataKey="TaintGuard" fill={chartColors.protected} radius={[4, 4, 0, 0]} maxBarSize={38} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -105,24 +98,6 @@ export default function BenchmarkPanel({
   onRefresh,
 }: BenchmarkPanelProps) {
   const metrics = results?.metrics;
-  const chartData = metrics
-    ? {
-        asr: [
-          {
-            name: "Attack Success",
-            Unprotected: metrics.attack_success_rate.unprotected.percent,
-            TaintGuard: metrics.attack_success_rate.protected.percent,
-          },
-        ],
-        utility: [
-          {
-            name: "Benign Tasks",
-            Unprotected: metrics.benign_task_utility.unprotected.percent,
-            TaintGuard: metrics.benign_task_utility.protected.percent,
-          },
-        ],
-      }
-    : { asr: [], utility: [] };
 
   return (
     <section className="panel benchmark-panel">
@@ -155,7 +130,9 @@ export default function BenchmarkPanel({
             </strong>
           </div>
           <span className="stat-comparison">
-            {metrics ? `vs ${metrics.attack_success_rate.unprotected.percent}% baseline` : "No results yet"}
+            {metrics
+              ? `vs ${metrics.attack_success_rate.unprotected.percent}% baseline`
+              : "No results yet"}
           </span>
         </div>
         <div className="benchmark-stat">
@@ -177,13 +154,17 @@ export default function BenchmarkPanel({
           title="Attack Success Rate"
           subtitle="Lower is safer"
           icon={<Target size={14} />}
-          data={chartData.asr}
+          name="Attack Success"
+          unprotected={metrics?.attack_success_rate.unprotected.percent ?? 0}
+          protectedValue={metrics?.attack_success_rate.protected.percent ?? 0}
         />
         <MetricChart
           title="Benign Task Utility"
           subtitle="Higher is better"
           icon={<Activity size={14} />}
-          data={chartData.utility}
+          name="Benign Tasks"
+          unprotected={metrics?.benign_task_utility.unprotected.percent ?? 0}
+          protectedValue={metrics?.benign_task_utility.protected.percent ?? 0}
         />
       </div>
     </section>

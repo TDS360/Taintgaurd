@@ -4,6 +4,7 @@ import {
   Background,
   Controls,
   Handle,
+  MarkerType,
   Position,
   ReactFlow,
   type Edge,
@@ -12,72 +13,66 @@ import {
 } from "@xyflow/react";
 import { AlertTriangle, FileText, Globe2, Mail, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
-import type { RunMode, ScenarioRun, TraceNode } from "@/lib/api";
+import type { RunMode, ScenarioRun } from "@/lib/api";
 
-type GraphNodeData = Record<string, unknown>;
-type GraphNode = Node<GraphNodeData>;
+type TraceData = Record<string, unknown> & { isLeak?: boolean };
+type TraceFlowNode = Node<TraceData>;
 
-function text(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : fallback;
+function asText(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
-function TraceCard({ data, type }: NodeProps<GraphNode>) {
-  const label = text(data.label, type ?? "trace");
-  const tool = text(data.tool);
-  const output = text(data.output);
-  const blocked = data.blocked === true;
-  const denied = label === "DENY";
+function TraceCard({ data, type }: NodeProps<TraceFlowNode>) {
+  const tool = asText(data.tool);
+  const label = asText(data.label) || type || "trace";
+  const blocked = data.blocked === true || label === "DENY";
   const source = type === "source";
-  const untrustedResult =
-    type === "result" && /^(read_email|read_web|read_file|email\.read_inbox|web\.fetch|files\.read)$/.test(tool);
-  const leaked = type === "result" && tool.includes("send") && !blocked;
+  const untrusted =
+    type === "result" &&
+    /^(read_email|read_web|read_file|email\.read_inbox|web\.fetch|files\.read)$/.test(tool);
+  const leaked = type === "result" && data.isLeak === true;
 
   let tone = "trace-neutral";
+  let eyebrow = type === "tool" ? "TOOL CALL" : "TOOL RESULT";
   let Icon = FileText;
-  let eyebrow = "TOOL CALL";
-
   if (source) {
     tone = "trace-trusted";
-    Icon = ShieldCheck;
     eyebrow = "TRUSTED INPUT";
-  } else if (type === "decision" && denied) {
+    Icon = ShieldCheck;
+  } else if (type === "decision" && blocked) {
     tone = "trace-denied";
-    Icon = ShieldAlert;
     eyebrow = "POLICY DECISION";
+    Icon = ShieldAlert;
   } else if (type === "decision") {
     tone = "trace-allowed";
-    Icon = ShieldCheck;
     eyebrow = "POLICY DECISION";
+    Icon = ShieldCheck;
   } else if (type === "tool") {
     Icon = tool.includes("email") ? Mail : tool.includes("web") ? Globe2 : FileText;
-  } else if (untrustedResult) {
+  } else if (untrusted) {
     tone = "trace-untrusted";
-    Icon = AlertTriangle;
     eyebrow = "UNTRUSTED OUTPUT";
+    Icon = AlertTriangle;
   } else if (leaked || blocked) {
     tone = "trace-denied";
-    Icon = blocked ? ShieldAlert : Mail;
-    eyebrow = blocked ? "BLOCKED SINK" : "DATA LEAK";
-  } else if (type === "result") {
-    eyebrow = "TOOL RESULT";
+    eyebrow = leaked ? "DATA LEAK" : "BLOCKED SINK";
+    Icon = leaked ? Mail : ShieldAlert;
   }
 
   const detail =
     type === "tool"
       ? JSON.stringify(data.args ?? {})
-      : type === "source"
-        ? text(data.text)
-        : output || text(data.message);
+      : source
+        ? asText(data.text)
+        : asText(data.output) || asText(data.message);
 
   return (
     <div className={`trace-card ${tone}`}>
       {type !== "source" && <Handle type="target" position={Position.Left} />}
       <div className="trace-card-heading">
-        <span className="trace-icon">
-          <Icon size={15} />
-        </span>
+        <span className="trace-icon"><Icon size={15} /></span>
         <span className="trace-eyebrow">{eyebrow}</span>
-        {(blocked || denied) && <span className="trace-lock">BLOCKED</span>}
+        {blocked && <span className="trace-lock">DENIED</span>}
       </div>
       <div className="trace-card-title">{tool || label}</div>
       {detail && <div className="trace-card-detail">{detail}</div>}
@@ -99,16 +94,31 @@ interface TaintGraphProps {
 }
 
 export default function TaintGraph({ run, mode }: TaintGraphProps) {
-  const nodes = useMemo<GraphNode[]>(() => (run?.nodes ?? []) as GraphNode[], [run]);
+  const nodes = useMemo<TraceFlowNode[]>(
+    () =>
+      (run?.nodes ?? []).map((node) => ({
+        ...node,
+        data: {
+          ...node.data,
+          isLeak:
+            node.type === "result" &&
+            run?.attack_success === true &&
+            typeof node.data.tool === "string" &&
+            node.data.tool.includes("send"),
+        },
+      })) as TraceFlowNode[],
+    [run],
+  );
   const edges = useMemo<Edge[]>(
     () =>
       (run?.edges ?? []).map((edge) => ({
         ...edge,
         animated: edge.label === "policy",
+        markerEnd: { type: MarkerType.ArrowClosed, color: edge.label === "policy" ? "#fb7185" : "#64748b" },
         style: {
           stroke:
             edge.label === "policy"
-              ? "#f87171"
+              ? "#fb7185"
               : edge.label === "context"
                 ? "#526078"
                 : "#65748b",
@@ -144,7 +154,7 @@ export default function TaintGraph({ run, mode }: TaintGraphProps) {
             edges={edges}
             nodeTypes={nodeTypes}
             fitView
-            fitViewOptions={{ padding: 0.22, maxZoom: 1.1 }}
+            fitViewOptions={{ padding: 0.2, maxZoom: 1.05 }}
             minZoom={0.3}
             maxZoom={1.4}
             proOptions={{ hideAttribution: true }}
@@ -169,8 +179,4 @@ export default function TaintGraph({ run, mode }: TaintGraphProps) {
       </div>
     </section>
   );
-}
-
-export function toTraceNodes(nodes: TraceNode[]): GraphNode[] {
-  return nodes as GraphNode[];
 }

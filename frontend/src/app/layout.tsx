@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import "@xyflow/react/dist/style.css";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -15,7 +16,8 @@ const geistMono = localFont({
 
 export const metadata: Metadata = {
   title: "TaintGuard | Agent Control Plane",
-  description: "Observe provenance, compare protected agent runs, and inspect deterministic policy decisions.",
+  description:
+    "Observe tool-use data flows and deterministic security policy decisions for AI agents.",
 };
 
 export default function RootLayout({

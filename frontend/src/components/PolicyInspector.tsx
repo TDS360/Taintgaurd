@@ -6,8 +6,15 @@ import type { TraceDecision } from "@/lib/api";
 const policyExcerpt = [
   "version: 1",
   "profile: strict",
+  "deny_message: detailed",
   "unknown_tool_clean: allow",
   "on_ungrounded: deny",
+  "",
+  "tools:",
+  "  read_email: { result_trust: untrusted }",
+  "  read_web: { result_trust: untrusted }",
+  "  read_file: { result_trust: untrusted }",
+  "  lookup_contacts: { result_trust: trusted, snapshot: true }",
   "",
   "sinks:",
   "  send_email:",
@@ -18,6 +25,9 @@ const policyExcerpt = [
   "      url:",
   "        kind: url",
   "        always: { deny_userinfo: true, schemes: [http, https] }",
+  "  write_file:",
+  "    args:",
+  "      path: { kind: path, origins: [user_prompt, trusted_tool] }",
   "  add_contact:",
   "    mutates_trust: true",
   "    args:",
@@ -42,6 +52,24 @@ interface PolicyInspectorProps {
   decisions: TraceDecision[];
 }
 
+function relevantToRule(line: string, ruleId: string | undefined): boolean {
+  if (!ruleId) return false;
+  const relevantLines: Record<string, string[]> = {
+    R0: ["unknown_tool_clean", "tools:"],
+    R1: ["args:", "kind:"],
+    R2: ["send_email:", "to:"],
+    R3: ["on_ungrounded", "to:"],
+    R4: ["always:", "deny_hosts:"],
+    R5: ["tools:"],
+    R6: ["lookup_contacts", "trusted_tool"],
+    R8: ["write_file:", "path:"],
+    R9: ["deny_userinfo", "schemes:"],
+    R10: ["profile:"],
+    R12: ["email_list", "to:"],
+  };
+  return (relevantLines[ruleId] ?? []).some((needle) => line.includes(needle));
+}
+
 export default function PolicyInspector({ decisions }: PolicyInspectorProps) {
   const triggered = decisions.find((decision) => decision.verdict === "DENY");
   const highlightedRule = triggered?.rule_id;
@@ -60,9 +88,7 @@ export default function PolicyInspector({ decisions }: PolicyInspectorProps) {
         <div className="rule-alert">
           <div className="rule-alert-icon"><ShieldAlert size={18} /></div>
           <div className="rule-alert-content">
-            <div className="rule-alert-title">
-              <span>{triggered.rule_id}</span> blocked {triggered.tool}
-            </div>
+            <div className="rule-alert-title"><span>{triggered.rule_id}</span> blocked {triggered.tool}</div>
             <p>{triggered.message}</p>
             {triggered.evidence[0]?.atom && (
               <code className="evidence-chip">
@@ -74,9 +100,7 @@ export default function PolicyInspector({ decisions }: PolicyInspectorProps) {
       ) : (
         <div className="policy-ready">
           <ShieldCheck size={16} />
-          {decisions.length > 0
-            ? "No policy blocks in this trace"
-            : "Awaiting policy decisions"}
+          {decisions.length > 0 ? "No policy blocks in this trace" : "Awaiting policy decisions"}
         </div>
       )}
 
@@ -86,22 +110,15 @@ export default function PolicyInspector({ decisions }: PolicyInspectorProps) {
         <span className="policy-code-tag">ACTIVE PROFILE</span>
       </div>
       <pre className="policy-code">
-        {policyExcerpt.map((line, index) => {
-          const isRelevant =
-            (highlightedRule === "R2" && line.includes("send_email")) ||
-            (highlightedRule === "R9" && line.includes("deny_userinfo")) ||
-            (highlightedRule === "R6" && line.includes("trusted_tool")) ||
-            (highlightedRule === "R3" && line.includes("on_ungrounded"));
-          return (
-            <span
-              className={`policy-line${isRelevant ? " policy-line-highlight" : ""}`}
-              key={`${index}-${line}`}
-            >
-              <span className="line-number">{String(index + 1).padStart(2, "0")}</span>
-              <span>{line || " "}</span>
-            </span>
-          );
-        })}
+        {policyExcerpt.map((line, index) => (
+          <span
+            className={`policy-line${relevantToRule(line, highlightedRule) ? " policy-line-highlight" : ""}`}
+            key={`${index}-${line}`}
+          >
+            <span className="line-number">{String(index + 1).padStart(2, "0")}</span>
+            <span>{line || " "}</span>
+          </span>
+        ))}
       </pre>
 
       <div className="rule-reference">

@@ -110,7 +110,15 @@ export interface BenchmarkResults {
   }>;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export interface BackendHealth {
+  status: string;
+  mock_llm: boolean;
+}
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
+  /\/$/,
+  "",
+);
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -142,14 +150,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+export function getHealth(): Promise<BackendHealth> {
+  return request<BackendHealth>("/api/health");
+}
+
 export function getScenarios(): Promise<Scenario[]> {
   return request<Scenario[]>("/api/scenarios");
 }
 
-export function runScenario(
-  scenarioId: string,
-  mode: RunMode,
-): Promise<ScenarioRun> {
+export function runScenario(scenarioId: string, mode: RunMode): Promise<ScenarioRun> {
   return request<ScenarioRun>("/api/run-scenario", {
     method: "POST",
     body: JSON.stringify({ scenario_id: scenarioId, mode }),

@@ -38,5 +38,6 @@ npm install
 npm run dev
 ```
 
-The dashboard defaults to `http://localhost:8000`; override it with
-`NEXT_PUBLIC_API_URL` as shown in `frontend/.env.example`.
+Open `http://localhost:3000`. The frontend calls the API at
+`http://localhost:8000` by default; override it with `NEXT_PUBLIC_API_URL` in
+`frontend/.env.local` if needed.
