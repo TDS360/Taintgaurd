@@ -76,7 +76,7 @@ function TraceCard({ data, type }: NodeProps<TraceFlowNode>) {
       </div>
       <div className="trace-card-title">{tool || label}</div>
       {detail && <div className="trace-card-detail">{detail}</div>}
-      {type !== "result" && <Handle type="source" position={Position.Right} />}
+      <Handle type="source" position={Position.Right} />
     </div>
   );
 }
@@ -157,7 +157,6 @@ export default function TaintGraph({ run, mode }: TaintGraphProps) {
             fitViewOptions={{ padding: 0.2, maxZoom: 1.05 }}
             minZoom={0.3}
             maxZoom={1.4}
-            proOptions={{ hideAttribution: true }}
             nodesDraggable={false}
             nodesConnectable={false}
             elementsSelectable={false}
