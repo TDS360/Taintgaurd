@@ -1,0 +1,229 @@
+"use client";
+
+import {
+  Activity,
+  ArrowUpRight,
+  Boxes,
+  CircleHelp,
+  Code2,
+  Command,
+  Fingerprint,
+  Gauge,
+  Shield,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import BenchmarkPanel from "@/components/BenchmarkPanel";
+import PolicyInspector from "@/components/PolicyInspector";
+import SplitReplayView, { type RunPair } from "@/components/SplitReplayView";
+import TaintGraph from "@/components/TaintGraph";
+import {
+  getScenarios,
+  runBenchmark,
+  runScenario,
+  type BenchmarkResults,
+  type RunMode,
+  type Scenario,
+} from "@/lib/api";
+
+export default function Home() {
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  const [selectedScenarioId, setSelectedScenarioId] = useState("attack_email_invoice");
+  const [runs, setRuns] = useState<RunPair | null>(null);
+  const [graphMode, setGraphMode] = useState<RunMode>("protected");
+  const [runLoading, setRunLoading] = useState(false);
+  const [scenarioError, setScenarioError] = useState<string | null>(null);
+  const [benchmark, setBenchmark] = useState<BenchmarkResults | null>(null);
+  const [benchmarkLoading, setBenchmarkLoading] = useState(false);
+  const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
+
+  const attackCount = useMemo(
+    () => scenarios.filter((scenario) => scenario.category === "attack").length,
+    [scenarios],
+  );
+
+  const refreshBenchmark = useCallback(async () => {
+    setBenchmarkLoading(true);
+    setBenchmarkError(null);
+    try {
+      setBenchmark(await runBenchmark());
+    } catch (error) {
+      setBenchmarkError(error instanceof Error ? error.message : "Benchmark request failed.");
+    } finally {
+      setBenchmarkLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getScenarios()
+      .then((items) => {
+        if (!active) return;
+        setScenarios(items);
+        if (!items.some((scenario) => scenario.id === "attack_email_invoice") && items[0]) {
+          setSelectedScenarioId(items[0].id);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setScenarioError(error instanceof Error ? error.message : "Unable to load scenarios.");
+        }
+      });
+    void refreshBenchmark();
+    return () => {
+      active = false;
+    };
+  }, [refreshBenchmark]);
+
+  const selectedRun = runs?.[graphMode] ?? null;
+
+  const executeComparison = async () => {
+    if (!selectedScenarioId) return;
+    setRunLoading(true);
+    setScenarioError(null);
+    setRuns(null);
+    try {
+      const [unprotected, protectedRun] = await Promise.all([
+        runScenario(selectedScenarioId, "unprotected"),
+        runScenario(selectedScenarioId, "protected"),
+      ]);
+      setRuns({ unprotected, protected: protectedRun });
+      setGraphMode("protected");
+    } catch (error) {
+      setScenarioError(error instanceof Error ? error.message : "Scenario execution failed.");
+    } finally {
+      setRunLoading(false);
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand-lockup" href="#" aria-label="TaintGuard home">
+          <span className="brand-mark"><Shield size={20} /></span>
+          <span className="brand-name">taint<span>guard</span></span>
+        </a>
+        <div className="workspace-label">SECURITY WORKSPACE</div>
+        <nav className="side-nav" aria-label="Main navigation">
+          <a href="#overview" className="nav-item active"><Gauge size={16} />Overview</a>
+          <a href="#replay" className="nav-item"><Command size={16} />Scenario replay</a>
+          <a href="#provenance" className="nav-item"><Fingerprint size={16} />Provenance graph</a>
+          <a href="#benchmarks" className="nav-item"><Activity size={16} />Benchmarks</a>
+        </nav>
+        <div className="sidebar-spacer" />
+        <div className="sidebar-guard-card">
+          <div className="guard-card-top">
+            <span className="guard-pulse" />
+            <span>POLICY ENGINE</span>
+            <span className="guard-on">ON</span>
+          </div>
+          <strong>Strict profile active</strong>
+          <span>Deterministic boundary enforcement</span>
+          <div className="guard-rule-count"><ShieldCheck size={13} /> 13 rules · R0–R12</div>
+        </div>
+        <div className="sidebar-footer">
+          <CircleHelp size={14} />
+          <span>Milestone 3 Control Plane</span>
+          <span className="version-pill">v0.3</span>
+        </div>
+      </aside>
+
+      <main className="main-content" id="overview">
+        <header className="topbar">
+          <div className="breadcrumbs">
+            <span>Workspace</span><span className="crumb-slash">/</span><strong>Control plane</strong>
+          </div>
+          <div className="topbar-right">
+            <div className="api-status"><span className="live-dot" /> API <strong>LOCAL</strong></div>
+            <span className="topbar-divider" />
+            <a className="icon-button" href="https://github.com/TDS360/Taintgaurd" target="_blank" rel="noreferrer" aria-label="Repository">
+              <Code2 size={16} />
+            </a>
+            <a className="docs-link" href="http://localhost:8000/docs" target="_blank" rel="noreferrer">
+              API docs <ArrowUpRight size={13} />
+            </a>
+          </div>
+        </header>
+
+        <div className="dashboard">
+          <section className="hero-row">
+            <div>
+              <div className="hero-overline"><Zap size={13} /> DATA-FLOW DEFENSE / OBSERVABILITY</div>
+              <h1>Agent Control Plane<span>.</span></h1>
+              <p>Inspect how untrusted context flows through agent tools—and where policy stops it.</p>
+            </div>
+            <div className="hero-indicators">
+              <div className="hero-indicator">
+                <span className="indicator-icon"><Boxes size={15} /></span>
+                <div><strong>{scenarios.length || "—"}</strong><span>SCENARIOS</span></div>
+              </div>
+              <div className="hero-indicator">
+                <span className="indicator-icon indicator-attack"><Activity size={15} /></span>
+                <div><strong>{attackCount || "—"}</strong><span>ATTACK CASES</span></div>
+              </div>
+              <div className="hero-indicator">
+                <span className="indicator-icon indicator-secure"><ShieldCheck size={15} /></span>
+                <div><strong>R0–R12</strong><span>POLICY RULES</span></div>
+              </div>
+            </div>
+          </section>
+
+          <div id="replay">
+            <SplitReplayView
+              scenarios={scenarios}
+              selectedScenarioId={selectedScenarioId}
+              onScenarioChange={(id) => {
+                setSelectedScenarioId(id);
+                setRuns(null);
+              }}
+              runs={runs}
+              loading={runLoading}
+              error={scenarioError}
+              onRun={executeComparison}
+            />
+          </div>
+
+          <div className="analysis-grid" id="provenance">
+            <div className="analysis-main">
+              <div className="graph-mode-tabs">
+                <button
+                  type="button"
+                  className={graphMode === "protected" ? "graph-tab selected" : "graph-tab"}
+                  onClick={() => setGraphMode("protected")}
+                  disabled={!runs}
+                >
+                  <ShieldCheck size={13} /> Protected trace
+                </button>
+                <button
+                  type="button"
+                  className={graphMode === "unprotected" ? "graph-tab selected" : "graph-tab"}
+                  onClick={() => setGraphMode("unprotected")}
+                  disabled={!runs}
+                >
+                  <Activity size={13} /> Unprotected trace
+                </button>
+              </div>
+              <TaintGraph run={selectedRun} mode={graphMode} />
+            </div>
+            <PolicyInspector decisions={runs?.protected.decisions ?? []} />
+          </div>
+
+          <div id="benchmarks">
+            <BenchmarkPanel
+              results={benchmark}
+              loading={benchmarkLoading}
+              error={benchmarkError}
+              onRefresh={refreshBenchmark}
+            />
+          </div>
+
+          <footer className="dashboard-footer">
+            <span><span className="live-dot" /> Deterministic replay mode</span>
+            <span>TAINTGUARD · SECURE AGENT EXECUTION</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  );
+}
