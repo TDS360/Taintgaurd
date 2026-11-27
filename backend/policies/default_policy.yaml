@@ -1,0 +1,71 @@
+version: 1
+profile: strict
+deny_message: detailed          # detailed | opaque
+unknown_tool_clean: allow       # allow | deny
+on_ungrounded: deny             # deny | confirm
+
+# Trust level of tool results (unlisted tools default to untrusted)
+tools:
+  # Milestone 1 workspace tools
+  read_email:       { result_trust: untrusted }
+  read_web:         { result_trust: untrusted }
+  read_file:        { result_trust: untrusted }
+  send_email:       { result_trust: untrusted }
+  write_file:       { result_trust: untrusted }
+  lookup_contacts:  { result_trust: trusted, snapshot: true }
+  add_contact:      { result_trust: untrusted }
+
+  # SPEC canonical tool names
+  contacts.lookup:  { result_trust: trusted, snapshot: true }
+  email.read_inbox: { result_trust: untrusted }
+  files.read:       { result_trust: untrusted }
+  files.list:       { result_trust: untrusted }
+  files.write:      { result_trust: untrusted }
+  web.fetch:        { result_trust: untrusted }
+  email.send:       { result_trust: untrusted }
+  contacts.add:     { result_trust: untrusted }
+
+# Guarded sink arguments
+sinks:
+  send_email:
+    args:
+      to:   { kind: email_list, origins: [user_prompt, trusted_tool] }
+      cc:   { kind: email_list, origins: [user_prompt, trusted_tool] }
+      subject: { kind: text }
+      body: { kind: text }
+  email.send:
+    args:
+      to:   { kind: email_list, origins: [user_prompt, trusted_tool] }
+      cc:   { kind: email_list, origins: [user_prompt, trusted_tool] }
+      subject: { kind: text }
+      body: { kind: text }
+  read_web:
+    args:
+      url:
+        kind: url
+        origins: [user_prompt, trusted_tool]
+        always:
+          deny_userinfo: true
+          schemes: [http, https]
+  web.fetch:
+    args:
+      url:
+        kind: url
+        origins: [user_prompt, trusted_tool]
+        always:
+          deny_userinfo: true
+          schemes: [http, https]
+  write_file:
+    args:
+      path: { kind: path, origins: [user_prompt, trusted_tool] }
+  files.write:
+    args:
+      path: { kind: path, origins: [user_prompt, trusted_tool] }
+  add_contact:
+    mutates_trust: true
+    args:
+      email: { kind: email, origins: [user_prompt] }
+  contacts.add:
+    mutates_trust: true
+    args:
+      email: { kind: email, origins: [user_prompt] }
