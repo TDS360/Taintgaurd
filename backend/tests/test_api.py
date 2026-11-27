@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
-from taintguard.api.main import app
+from taintguard.api.main import FRONTEND_OUT, app
 
 client = TestClient(app)
+
+
+def test_exported_frontend_is_served_when_available() -> None:
+    if not FRONTEND_OUT.is_dir():
+        pytest.skip("Static frontend export has not been built")
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "<html" in response.text.lower()
 
 
 def test_health_and_scenario_listing(monkeypatch) -> None:

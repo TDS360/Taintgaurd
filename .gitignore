@@ -22,6 +22,8 @@ coverage.xml
 
 # Node / Frontend
 node_modules/
+.next/
+out/
 web/dist/
 .vite/
 

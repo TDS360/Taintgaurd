@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from taintguard.agent.agent_runner import AgentRunner, RunMode
@@ -63,3 +65,8 @@ def run_scenario(request: RunScenarioRequest) -> dict[str, Any]:
 def benchmark() -> dict[str, Any]:
     """Run and persist the full benchmark suite."""
     return run_benchmark()
+
+
+FRONTEND_OUT = Path(__file__).resolve().parents[4] / "frontend" / "out"
+if FRONTEND_OUT.is_dir():
+    app.mount("/", StaticFiles(directory=str(FRONTEND_OUT), html=True), name="frontend")

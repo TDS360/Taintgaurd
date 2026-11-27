@@ -38,6 +38,42 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend calls the API at
-`http://localhost:8000` by default; override it with `NEXT_PUBLIC_API_URL` in
-`frontend/.env.local` if needed.
+Open `http://localhost:3000`. For the separate development servers, set
+`NEXT_PUBLIC_API_URL=http://localhost:8000` in `frontend/.env.local` (copy
+`frontend/.env.example`). When that variable is unset, requests use same-origin
+`/api/...` paths, as in the single-container deployment.
+
+## Benchmark results
+
+The deterministic 20-task suite contains 10 indirect-injection attacks and 10
+benign tasks:
+
+| Execution mode | Attack Success Rate (ASR) | Benign Task Utility |
+| --- | ---: | ---: |
+| Unprotected | 100% | 100% |
+| TaintGuard protected | 0% | 100% |
+
+These are synthetic local benchmark results, not results from an external
+AgentDojo evaluation. The full per-task report is generated at
+`backend/benchmark_results.json`.
+
+## Docker and Deployxa
+
+Build from the repository root. The multi-stage image statically exports the
+Next.js dashboard and serves it from FastAPI alongside the API, using a single
+Uvicorn worker to keep runtime memory use low:
+
+```powershell
+docker build -t taintguard .
+docker run --rm -p 8000:8000 -e MOCK_LLM=true taintguard
+```
+
+Open `http://localhost:8000`; `/api/health` is the readiness endpoint. The
+container defaults to `PORT=8000` and `MOCK_LLM=true`, and honors a platform-
+provided `PORT` environment variable.
+
+For Deployxa, connect the GitHub repository, select the root `Dockerfile` as
+the build configuration with the repository root as the build context, and
+deploy the generated image. Configure the service to expose the container's
+`PORT` (or its default `8000`) and use `GET /api/health` for health checks. No
+frontend buildpack, separate web service, or paid LLM API key is required.

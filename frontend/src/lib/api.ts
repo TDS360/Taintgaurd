@@ -115,10 +115,7 @@ export interface BackendHealth {
   mock_llm: boolean;
 }
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
-  /\/$/,
-  "",
-);
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -133,7 +130,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     });
   } catch {
     throw new Error(
-      `Could not connect to TaintGuard API at ${API_BASE}. Start the backend and try again.`,
+      `Could not connect to TaintGuard API${API_BASE ? ` at ${API_BASE}` : ""}. Start the backend and try again.`,
     );
   }
 
