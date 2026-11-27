@@ -35,7 +35,7 @@ export default function Home() {
   const [runLoading, setRunLoading] = useState(false);
   const [scenarioError, setScenarioError] = useState<string | null>(null);
   const [benchmark, setBenchmark] = useState<BenchmarkResults | null>(null);
-  const [benchmarkLoading, setBenchmarkLoading] = useState(false);
+  const [benchmarkLoading, setBenchmarkLoading] = useState(true);
   const [benchmarkError, setBenchmarkError] = useState<string | null>(null);
 
   const attackCount = useMemo(
@@ -70,11 +70,29 @@ export default function Home() {
           setScenarioError(error instanceof Error ? error.message : "Unable to load scenarios.");
         }
       });
-    void refreshBenchmark();
     return () => {
       active = false;
     };
   }, [refreshBenchmark]);
+
+  useEffect(() => {
+    let active = true;
+    runBenchmark()
+      .then((results) => {
+        if (active) setBenchmark(results);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setBenchmarkError(error instanceof Error ? error.message : "Benchmark request failed.");
+        }
+      })
+      .finally(() => {
+        if (active) setBenchmarkLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedRun = runs?.[graphMode] ?? null;
 

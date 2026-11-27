@@ -21,3 +21,22 @@ The API exposes `GET /api/health`, `GET /api/scenarios`,
 `POST /api/run-scenario`, and `POST /api/benchmark`. Benchmark results are
 written to `backend/benchmark_results.json`. Scenario execution is scripted;
 live Gemini/OpenAI model calls are not part of this milestone.
+
+## Control plane
+
+The Next.js dashboard lives in `frontend/`. Start the API and frontend in
+separate terminals:
+
+```powershell
+cd backend
+.\.venv\Scripts\python -m uvicorn taintguard.api.main:app --reload
+```
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+The dashboard defaults to `http://localhost:8000`; override it with
+`NEXT_PUBLIC_API_URL` as shown in `frontend/.env.example`.
