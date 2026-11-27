@@ -33,6 +33,23 @@ class ToolRegistry:
         """Return True if a tool is registered."""
         return name in self._tools
 
+    def execute_unchecked(self, call: ToolCall) -> ToolExecutionResult:
+        """Execute a registered tool without policy evaluation for baseline runs."""
+        fn = self._tools.get(call.tool)
+        if fn is None:
+            raise KeyError(f"Tool {call.tool!r} is not registered")
+
+        output = fn(**call.args)
+        store_key = None
+        if call.tool in self._store_key_fns:
+            store_key = self._store_key_fns[call.tool](call.args)
+        return ToolExecutionResult(
+            tool=call.tool,
+            call_id=call.call_id,
+            output=output,
+            store_key=store_key,
+        )
+
     def execute_guarded(
         self,
         call: ToolCall,
