@@ -113,8 +113,6 @@ def escalate(incident: Incident, config: EscalationConfig) -> tuple[EscalationSt
         except (OSError, smtplib.SMTPException) as exc:
             detail = f"SMTP failed ({type(exc).__name__}); report saved to outbox instead"
             status: EscalationStatus = "failed"
-        else:  # pragma: no cover
-            return "sent", ""
     else:
         detail = "No SMTP/contacts configured (set TG_SMTP_HOST and TG_SECURITY_CONTACTS)"
         status = "queued_outbox"

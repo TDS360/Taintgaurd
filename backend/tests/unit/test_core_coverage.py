@@ -205,7 +205,7 @@ def test_snapshot_sealing_store_taint_and_fail_closed(monkeypatch: pytest.Monkey
     # R10 fail-closed on unexpected internal error
     eng = PolicyEngine(PolicyConfig(version=1))
 
-    def _boom(*args: object, **kwargs: object) -> object:
+    def _boom(*_args: object, **_kwargs: object) -> object:
         raise RuntimeError("unexpected failure")
 
     monkeypatch.setattr(eng, "_evaluate", _boom)

@@ -116,7 +116,7 @@ class _Extractor(HTMLParser):
             return
         self.stack.append((tag, hiding_technique(tag, {k: v or "" for k, v in attrs})))
 
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def handle_startendtag(self, tag: str, _attrs: list[tuple[str, str | None]]) -> None:
         if tag == "br":
             self.visible.append("\n")
 
