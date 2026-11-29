@@ -43,6 +43,39 @@ Open `http://localhost:3000`. For the separate development servers, set
 `frontend/.env.example`). When that variable is unset, requests use same-origin
 `/api/...` paths, as in the single-container deployment.
 
+## Email Sentinel (hidden-instruction watcher)
+
+An AI assistant reads everything in an email, including text a human cannot see
+(`font-size:0`, white-on-white, `display:none`, HTML comments, invisible Unicode).
+Sentinel reads each email independently of your AI agent, in parallel:
+
+1. Splits the email into **what you see** and **what the AI sees**.
+2. Flags hidden instructions (credential theft, money movement, recon, "ignore previous
+   instructions", concealment) and compares them with what you actually asked your AI to do.
+3. Notifies you (widget badge, in-app alert, browser/desktop notification).
+4. Emails the security contacts a report with the sender, subject, and the full hidden text.
+5. Keeps a log so the widget can show attack counts and trends.
+
+```powershell
+# API + dashboard as above, then:
+#   http://localhost:3000            floating widget (bottom-right) + "Email Sentinel" section
+#   http://localhost:3000/widget     compact side-panel view, keep it open in a small window
+# Watch a real mailbox (read-only IMAP, never marks mail as read):
+cd backend
+.\.venv\Scripts\python -m taintguard.sentinel.watch
+```
+
+Configure `TG_SECURITY_CONTACTS` and `TG_SMTP_*` in `.env` (see `.env.example`). Without SMTP,
+reports are saved as `.eml` files in `sentinel_outbox/` and the UI says so.
+Use **Simulate attack** in the widget to try it with no mailbox connected.
+
+Endpoints: `POST /api/sentinel/scan`, `GET /api/sentinel/stats`, `GET /api/sentinel/incidents`,
+`GET /api/sentinel/notifications`.
+
+**Limits:** Sentinel is a detector and alerter. It does not stop your agent by itself; pair it
+with the taint policy engine above, which blocks the dangerous tool call. Detection uses
+heuristics (regex rules), so a determined attacker can phrase instructions to evade them.
+
 ## Benchmark results
 
 The deterministic 20-task suite contains 10 indirect-injection attacks and 10

@@ -165,3 +165,53 @@ export function runScenario(scenarioId: string, mode: RunMode): Promise<Scenario
 export function runBenchmark(): Promise<BenchmarkResults> {
   return request<BenchmarkResults>("/api/benchmark", { method: "POST" });
 }
+
+// ---- Sentinel ---------------------------------------------------------------------------------
+export type SentinelVerdict = "SAFE" | "SUSPICIOUS" | "MALICIOUS";
+
+export interface SentinelIncident {
+  id: string;
+  created_at: string;
+  sender: string;
+  reply_to: string;
+  subject: string;
+  verdict: SentinelVerdict;
+  score: number;
+  techniques: string[];
+  categories: string[];
+  reasons: string[];
+  visible_text: string;
+  hidden_text: string;
+  escalation: "not_needed" | "sent" | "queued_outbox" | "failed";
+  escalation_detail: string;
+}
+
+export interface SentinelStats {
+  emails_scanned: number;
+  attacks_detected: number;
+  suspicious: number;
+  safe: number;
+  window_days: number;
+  attacks_in_window: number;
+  per_day: Array<{ day: string; count: number }>;
+  top_techniques: Array<[string, number]>;
+  top_categories: Array<[string, number]>;
+}
+
+export interface SentinelNotification {
+  id: number;
+  created_at: string;
+  incident_id: string;
+  title: string;
+  body: string;
+  acknowledged: number;
+}
+
+export const getSentinelStats = () => request<SentinelStats>("/api/sentinel/stats");
+export const getSentinelIncidents = () => request<SentinelIncident[]>("/api/sentinel/incidents");
+export const getSentinelNotifications = () =>
+  request<SentinelNotification[]>("/api/sentinel/notifications?unacknowledged_only=true");
+export const ackSentinelNotification = (id: number) =>
+  request<{ acknowledged: boolean }>(`/api/sentinel/notifications/${id}/ack`, { method: "POST" });
+export const runSentinelDemo = (kind: "malicious" | "safe") =>
+  request<SentinelIncident>(`/api/sentinel/demo?kind=${kind}`, { method: "POST" });

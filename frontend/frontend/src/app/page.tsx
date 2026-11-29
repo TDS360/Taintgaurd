@@ -9,6 +9,7 @@ import {
   Command,
   Fingerprint,
   Gauge,
+  Mail,
   Shield,
   ShieldCheck,
   Zap,
@@ -17,6 +18,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import BenchmarkPanel from "@/components/BenchmarkPanel";
 import PolicyInspector from "@/components/PolicyInspector";
 import SplitReplayView, { type RunPair } from "@/components/SplitReplayView";
+import SentinelPanel from "../components/SentinelPanel";
+import SentinelWidget from "../components/SentinelWidget";
 import TaintGraph from "@/components/TaintGraph";
 import {
   getHealth,
@@ -27,7 +30,7 @@ import {
   type BenchmarkResults,
   type RunMode,
   type Scenario,
-} from "@/lib/api";
+} from "../lib/api";
 
 export default function Home() {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
@@ -129,6 +132,7 @@ export default function Home() {
         <div className="workspace-label">SECURITY WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
           <a href="#overview" className="nav-item active"><Gauge size={16} />Overview</a>
+          <a href="#sentinel" className="nav-item"><Mail size={16} />Email Sentinel</a>
           <a href="#replay" className="nav-item"><Command size={16} />Scenario replay</a>
           <a href="#provenance" className="nav-item"><Fingerprint size={16} />Provenance graph</a>
           <a href="#benchmarks" className="nav-item"><Activity size={16} />Benchmarks</a>
@@ -199,6 +203,12 @@ export default function Home() {
             </div>
           </section>
 
+          <section id="sentinel" className="sentinel-section">
+            <div className="hero-overline"><Mail size={13} /> EMAIL SENTINEL</div>
+            <p>Reads each email the way your AI does and flags hidden instructions you cannot see.</p>
+            <SentinelPanel />
+          </section>
+
           <div id="replay">
             <SplitReplayView
               scenarios={scenarios}
@@ -254,6 +264,7 @@ export default function Home() {
           </footer>
         </div>
       </main>
+      <SentinelWidget />
     </div>
   );
 }

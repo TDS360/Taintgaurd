@@ -32,3 +32,6 @@ results/
 *.log
 .DS_Store
 Thumbs.db
+
+sentinel.db
+sentinel_outbox/
